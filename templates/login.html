@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Practice App | Sign in</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <main class="card">
+      <p class="eyebrow">RBCWS TEST PRACTICE</p>
+      <h1>Welcome back</h1>
+      <p class="muted">Sign in to manage your practice tasks.</p>
+      {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
+      <form method="post" action="{{ url_for('login_post') }}">
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button id="login-submit" type="submit">Sign in</button>
+      </form>
+      <p class="hint">Local demo credentials are configured with <code>DEMO_USERNAME</code> and <code>DEMO_PASSWORD</code>.</p>
+    </main>
+  </body>
+</html>

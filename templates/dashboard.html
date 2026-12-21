@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Practice App | Tasks</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <main class="page">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">RBCWS TEST PRACTICE</p>
+          <h1>Your task board</h1>
+        </div>
+        <div class="user-actions">
+          <span id="welcome-message">Signed in as {{ username }}</span>
+          <form method="post" action="{{ url_for('logout') }}">
+            <button class="secondary" id="logout" type="submit">Sign out</button>
+          </form>
+        </div>
+      </header>
+
+      <section class="card">
+        <h2>Add a task</h2>
+        <p class="muted">Create a task, then remove it when you are done.</p>
+        {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
+        <form class="task-form" method="post" action="{{ url_for('add_task') }}">
+          <label class="sr-only" for="task-title">Task title</label>
+          <input id="task-title" name="title" placeholder="What needs to be done?" required>
+          <button id="add-task" type="submit">Add task</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Tasks <span class="count">{{ tasks|length }}</span></h2>
+        {% if tasks %}
+          <ul id="task-list">
+            {% for task in tasks %}
+              <li class="task-item" data-task-id="{{ task.id }}">
+                <span>{{ task.title }}</span>
+                <form method="post" action="{{ url_for('delete_task', task_id=task.id) }}">
+                  <button class="link-button" type="submit" aria-label="Delete {{ task.title }}">Delete</button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p id="empty-state" class="muted">No tasks yet. Add one above to get started.</p>
+        {% endif %}
+      </section>
+    </main>
+  </body>
+</html>
