@@ -4,8 +4,11 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from automation.cases import load_cases
 from automation.jira_client import fetch_requirements
 from automation.ollama_client import generate_cases
+from automation.report import write_html_report
+from automation.runner import run_case
 
 
 load_dotenv()
@@ -14,10 +17,47 @@ load_dotenv()
 def main():
     parser = argparse.ArgumentParser(description="Jira to reviewed browser-test workflow")
     parser.add_argument(
-        "command", choices=("fetch", "generate", "sync"), help="Workflow step to run"
+        "command",
+        choices=("fetch", "generate", "sync", "run"),
+        help="Workflow step to run",
     )
     args = parser.parse_args()
     requirements_path = Path("artifacts/requirements.json")
+
+    if args.command == "run":
+        cases = load_cases()
+        requirements = (
+            json.loads(requirements_path.read_text(encoding="utf-8"))
+            if requirements_path.exists()
+            else []
+        )
+        descriptions = {
+            item["key"]: "\n\n".join(
+                part
+                for part in (item.get("summary", ""), item.get("description", ""))
+                if part
+            )
+            for item in requirements
+        }
+        results = []
+        for case in cases:
+            result = run_case(
+                case, descriptions.get(case["requirement_key"], case["title"])
+            )
+            results.append(result)
+            print(
+                f"[{result['status']}] {result['requirement_key']}: "
+                f"{result['title']}"
+            )
+            for index, step in enumerate(result["steps"], start=1):
+                print(
+                    f"  [{step['status']}] Step {index}: {step['description']}"
+                )
+                if step["error"]:
+                    print(f"    {step['error']}")
+        report_path = write_html_report(results)
+        print(f"HTML report: {report_path}")
+        return int(any(result["status"] == "FAILED" for result in results))
 
     if args.command in {"fetch", "sync"}:
         requirements = fetch_requirements()
@@ -36,4 +76,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

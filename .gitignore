@@ -5,3 +5,4 @@ __pycache__/
 artifacts/requirements.json
 artifacts/test_cases.draft.json
 artifacts/test_cases.approved.json
+artifacts/test-results.html

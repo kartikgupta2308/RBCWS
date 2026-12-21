@@ -59,13 +59,27 @@ arbitrary Python, unsupported actions, and external navigation targets. Demo
 credentials are referenced using `$DEMO_USERNAME` / `$DEMO_PASSWORD` and are
 resolved at run time, not sent to Ollama or saved in case files.
 
-## 4. Run checks and approved browser cases
+## 4. Run approved cases and view the HTML report
+
+Start the app in one terminal and keep it running:
 
 ```powershell
-pytest
+python app.py
 ```
 
-The default tests cover the demo app and case validation. If an approved case
-file exists, pytest also launches Chromium and runs those cases against
-`WEB_BASE_URL` (defaults to `http://127.0.0.1:8000`); keep the app running in
-another terminal. Do not approve cases against an untrusted target URL.
+In a second terminal, execute the reviewed cases:
+
+```powershell
+python -m automation.cli run
+```
+
+The command prints each case and step status, then writes
+`artifacts/test-results.html`. Open that file in a browser for a report with
+the Jira requirement description, expected and actual results, durations, and
+pass/fail status for every executed step. Failed cases return a non-zero exit
+code; steps after the first failure are marked not run.
+
+Run the app and case-validation unit tests separately with `pytest`. If an
+approved case file exists, pytest also runs those browser cases against
+`WEB_BASE_URL` (defaults to `http://127.0.0.1:8000`). Do not approve cases
+against an untrusted target URL.

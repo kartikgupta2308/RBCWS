@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="3" time="96.589" timestamp="2026-12-21T15:39:14.987415+05:30" hostname="FRIDAY"><testcase classname="tests.test_generated_cases" name="test_approved_requirement_case[Test Login Functionality]" time="34.085"><failure message="playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.&#10;Call log:&#10;  - waiting for locator(&quot;#login&quot;)">case = {'requirement_key': 'RW-1', 'steps': [{'action': 'goto', 'value': '/'}, {'action': 'click', 'selector': '#login'}, {'a...xpect_text', 'selector': '.welcome-message', 'value': 'Welcome, $DEMO_USERNAME'}], 'title': 'Test Login Functionality'}
+
+    @pytest.mark.parametrize("case", load_cases(), ids=lambda case: case["title"])
+    def test_approved_requirement_case(case):
+&gt;       run_case(case)
+
+tests\test_generated_cases.py:19: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+automation\runner.py:36: in run_case
+    page.locator(step["selector"]).click()
+.venv\Lib\site-packages\playwright\sync_api\_generated.py:11227: in click
+    self._sync(
+.venv\Lib\site-packages\playwright\_impl\locator.py:224: in click
+    return await self._frame.click(
+.venv\Lib\site-packages\playwright\_impl\frame.py:575: in click
+    return await self._channel.click(
+.venv\Lib\site-packages\playwright\_impl\channel_owner.py:394: in finish
+    raise e from None
+.venv\Lib\site-packages\playwright\_impl\channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;playwright._impl.utils.zones.Zone object at 0x000002013E42EC30&gt;, func = &lt;function ChannelOwner._wrap_api_call.&lt;locals&gt;.finish.&lt;locals&gt;.&lt;lambda&gt; at 0x000002013E6457A0&gt;
+
+    async def run_async(self, func: Callable[[], Awaitable[R]]) -&gt; R:
+        # Python: run() of an async function. The coroutine runs when it is awaited,
+        # so the zone must be current while it is awaited, not while it is created.
+        token = _async_local_storage.set(self)
+        try:
+&gt;           return await func()
+                   ^^^^^^^^^^^^
+E           playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E           Call log:
+E             - waiting for locator("#login")
+
+.venv\Lib\site-packages\playwright\_impl\utils\zones.py:58: TimeoutError</failure></testcase><testcase classname="tests.test_generated_cases" name="test_approved_requirement_case[Test Lockout After 3 Failed Attempts]" time="30.673"><failure message="playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.&#10;Call log:&#10;  - waiting for locator(&quot;#login&quot;)">case = {'requirement_key': 'RW-1', 'steps': [{'action': 'goto', 'value': '/'}, {'action': 'click', 'selector': '#login'}, {'a...-message', 'value': 'Incorrect password. You have 2 attempts left.'}], 'title': 'Test Lockout After 3 Failed Attempts'}
+
+    @pytest.mark.parametrize("case", load_cases(), ids=lambda case: case["title"])
+    def test_approved_requirement_case(case):
+&gt;       run_case(case)
+
+tests\test_generated_cases.py:19: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+automation\runner.py:36: in run_case
+    page.locator(step["selector"]).click()
+.venv\Lib\site-packages\playwright\sync_api\_generated.py:11227: in click
+    self._sync(
+.venv\Lib\site-packages\playwright\_impl\locator.py:224: in click
+    return await self._frame.click(
+.venv\Lib\site-packages\playwright\_impl\frame.py:575: in click
+    return await self._channel.click(
+.venv\Lib\site-packages\playwright\_impl\channel_owner.py:394: in finish
+    raise e from None
+.venv\Lib\site-packages\playwright\_impl\channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;playwright._impl.utils.zones.Zone object at 0x000002013E6123F0&gt;, func = &lt;function ChannelOwner._wrap_api_call.&lt;locals&gt;.finish.&lt;locals&gt;.&lt;lambda&gt; at 0x000002013E8A78A0&gt;
+
+    async def run_async(self, func: Callable[[], Awaitable[R]]) -&gt; R:
+        # Python: run() of an async function. The coroutine runs when it is awaited,
+        # so the zone must be current while it is awaited, not while it is created.
+        token = _async_local_storage.set(self)
+        try:
+&gt;           return await func()
+                   ^^^^^^^^^^^^
+E           playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E           Call log:
+E             - waiting for locator("#login")
+
+.venv\Lib\site-packages\playwright\_impl\utils\zones.py:58: TimeoutError</failure></testcase><testcase classname="tests.test_generated_cases" name="test_approved_requirement_case[Test API GET All Products]" time="30.630"><failure message="playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.&#10;Call log:&#10;  - waiting for locator(&quot;#api-tests&quot;)">case = {'requirement_key': 'RW-2', 'steps': [{'action': 'goto', 'value': '/'}, {'action': 'click', 'selector': '#api-tests'},...oducts'}, {'action': 'expect_text', 'selector': '#response', 'value': '200 ok'}], 'title': 'Test API GET All Products'}
+
+    @pytest.mark.parametrize("case", load_cases(), ids=lambda case: case["title"])
+    def test_approved_requirement_case(case):
+&gt;       run_case(case)
+
+tests\test_generated_cases.py:19: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+automation\runner.py:36: in run_case
+    page.locator(step["selector"]).click()
+.venv\Lib\site-packages\playwright\sync_api\_generated.py:11227: in click
+    self._sync(
+.venv\Lib\site-packages\playwright\_impl\locator.py:224: in click
+    return await self._frame.click(
+.venv\Lib\site-packages\playwright\_impl\frame.py:575: in click
+    return await self._channel.click(
+.venv\Lib\site-packages\playwright\_impl\channel_owner.py:394: in finish
+    raise e from None
+.venv\Lib\site-packages\playwright\_impl\channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;playwright._impl.utils.zones.Zone object at 0x000002013E8F8520&gt;, func = &lt;function ChannelOwner._wrap_api_call.&lt;locals&gt;.finish.&lt;locals&gt;.&lt;lambda&gt; at 0x000002013E8FFD70&gt;
+
+    async def run_async(self, func: Callable[[], Awaitable[R]]) -&gt; R:
+        # Python: run() of an async function. The coroutine runs when it is awaited,
+        # so the zone must be current while it is awaited, not while it is created.
+        token = _async_local_storage.set(self)
+        try:
+&gt;           return await func()
+                   ^^^^^^^^^^^^
+E           playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+E           Call log:
+E             - waiting for locator("#api-tests")
+
+.venv\Lib\site-packages\playwright\_impl\utils\zones.py:58: TimeoutError</failure></testcase></testsuite></testsuites>

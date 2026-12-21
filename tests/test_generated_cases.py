@@ -16,4 +16,9 @@ if not Path(APPROVED_CASE_FILE).exists():
 
 @pytest.mark.parametrize("case", load_cases(), ids=lambda case: case["title"])
 def test_approved_requirement_case(case):
-    run_case(case)
+    result = run_case(case)
+    details = "\n".join(
+        f"{step['status']}: {step['description']} - {step['error']}"
+        for step in result["steps"]
+    )
+    assert result["status"] == "PASSED", details

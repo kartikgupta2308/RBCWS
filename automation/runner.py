@@ -1,6 +1,8 @@
 import os
+from time import perf_counter
 from urllib.parse import urljoin, urlparse
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 
@@ -20,31 +22,143 @@ def _resolve_value(value):
     return value
 
 
-def run_case(case):
+def _step_description(step):
+    action = step["action"]
+    selector = step.get("selector", "")
+    if action == "goto":
+        return f"Open the {step['value']} page"
+    if action == "fill":
+        return f"Enter test data in {selector}"
+    if action == "click":
+        return f"Click {selector}"
+    if action == "expect_text":
+        return f"Check text in {selector}"
+    return f"Check visibility of {selector}"
+
+
+def _expected_result(step):
+    action = step["action"]
+    if action == "goto":
+        return f"The page at {step['value']} loads without an HTTP error."
+    if action == "fill":
+        return "The input accepts the configured test value."
+    if action == "click":
+        return "The control accepts the click."
+    if action == "expect_text":
+        return f"The element contains {step['value']!r}."
+    return "The element is visible."
+
+
+def run_case(case, description=None):
     base_url = _base_url()
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
-        page = browser.new_page()
-        try:
-            for step in case["steps"]:
-                action = step["action"]
-                if action == "goto":
-                    page.goto(urljoin(base_url, step["value"].lstrip("/")))
-                elif action == "fill":
-                    page.locator(step["selector"]).fill(_resolve_value(step["value"]))
-                elif action == "click":
-                    page.locator(step["selector"]).click()
-                elif action == "expect_text":
-                    actual = page.locator(step["selector"]).inner_text()
-                    assert step["value"] in actual, (
-                        f"Expected {step['value']!r} in {actual!r} "
-                        f"for selector {step['selector']!r}"
-                    )
-                elif action == "expect_visible":
-                    assert page.locator(step["selector"]).is_visible(), (
-                        f"Expected {step['selector']!r} to be visible"
-                    )
-                else:
-                    raise ValueError(f"Unsupported action: {action}")
-        finally:
-            browser.close()
+    started = perf_counter()
+    result = {
+        "requirement_key": case["requirement_key"],
+        "title": case["title"],
+        "description": description or case["title"],
+        "status": "PASSED",
+        "duration_seconds": 0.0,
+        "steps": [],
+    }
+    setup_failed = False
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page()
+                for step in case["steps"]:
+                    action = step["action"]
+                    step_result = {
+                        "description": _step_description(step),
+                        "expected_result": _expected_result(step),
+                        "actual_result": "",
+                        "status": "PASSED",
+                        "error": "",
+                    }
+                    try:
+                        if action == "goto":
+                            response = page.goto(
+                                urljoin(base_url, step["value"].lstrip("/"))
+                            )
+                            status = response.status if response else "unknown"
+                            if response and response.status >= 400:
+                                raise AssertionError(
+                                    f"Page returned HTTP {response.status}."
+                                )
+                            step_result["actual_result"] = (
+                                f"Loaded {page.url} (HTTP {status})."
+                            )
+                        elif action == "fill":
+                            page.locator(step["selector"]).fill(
+                                _resolve_value(step["value"])
+                            )
+                            step_result["actual_result"] = (
+                                "Input filled successfully; entered value redacted."
+                            )
+                        elif action == "click":
+                            page.locator(step["selector"]).click()
+                            step_result["actual_result"] = "Click completed."
+                        elif action == "expect_text":
+                            actual = page.locator(step["selector"]).inner_text()
+                            if step["value"] not in actual:
+                                raise AssertionError(
+                                    f"Expected {step['value']!r}; observed {actual!r}."
+                                )
+                            step_result["actual_result"] = actual
+                        elif action == "expect_visible":
+                            visible = page.locator(step["selector"]).is_visible()
+                            if not visible:
+                                raise AssertionError("Element was not visible.")
+                            step_result["actual_result"] = "Element is visible."
+                        else:
+                            raise ValueError(f"Unsupported action: {action}")
+                    except (AssertionError, PlaywrightError) as exc:
+                        step_result["status"] = "FAILED"
+                        step_result["error"] = str(exc)
+                        step_result["actual_result"] = (
+                            step_result["actual_result"] or "Step did not complete."
+                        )
+                        result["status"] = "FAILED"
+                    result["steps"].append(step_result)
+                    if step_result["status"] == "FAILED":
+                        break
+            finally:
+                browser.close()
+    except PlaywrightError as exc:
+        result["status"] = "FAILED"
+        if result["steps"]:
+            last_step = result["steps"][-1]
+            last_step["status"] = "FAILED"
+            last_step["error"] = str(exc)
+            last_step["actual_result"] = "Browser cleanup failed."
+        else:
+            setup_failed = True
+            result["steps"].append(
+                {
+                    "description": "Start Chromium and connect to the practice app",
+                    "expected_result": "Chromium starts and the app is reachable.",
+                    "actual_result": "Browser setup failed.",
+                    "status": "FAILED",
+                    "error": str(exc),
+                }
+            )
+    finally:
+        result["duration_seconds"] = round(perf_counter() - started, 3)
+
+    failed = next(
+        (index for index, step in enumerate(result["steps"]) if step["status"] == "FAILED"),
+        None,
+    )
+    if failed is not None:
+        next_case_step = 0 if setup_failed else failed + 1
+        for step in case["steps"][next_case_step:]:
+            result["steps"].append(
+                {
+                    "description": _step_description(step),
+                    "expected_result": _expected_result(step),
+                    "actual_result": "Not run because an earlier step failed.",
+                    "status": "NOT RUN",
+                    "error": "",
+                }
+            )
+    return result

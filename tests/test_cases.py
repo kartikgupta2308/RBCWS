@@ -24,9 +24,10 @@ def test_valid_review_case_is_accepted():
     "step",
     [
         {"action": "goto", "value": "https://example.com"},
+        {"action": "goto", "value": "/dashboard"},
         {"action": "run_python", "value": "print('unexpected')"},
         {"action": "click", "selector": "xpath=//button"},
-        {"action": "click", "selector": "body"},
+        {"action": "click", "selector": "text=Sign in"},
     ],
 )
 def test_unsafe_or_unsupported_step_is_rejected(step):
@@ -39,6 +40,20 @@ def test_unsafe_or_unsupported_step_is_rejected(step):
     ]
     with pytest.raises(ValueError):
         validate_cases(cases)
+
+
+def test_simple_css_selector_is_accepted():
+    cases = [
+    {
+        "requirement_key": "DEMO-1",
+        "title": "Check the page heading",
+        "steps": [
+            {"action": "expect_visible", "selector": "main h1"},
+            {"action": "expect_visible", "selector": "#task-list li:nth-child(1)"},
+        ],
+    }
+    ]
+    assert validate_cases(cases) == cases
 
 
 def test_invalid_jira_key_is_rejected():

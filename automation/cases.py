@@ -23,12 +23,34 @@ SAFE_SELECTORS = {
     ".task-item",
     ".task-item button",
 }
+SAFE_PATHS = {"/login", "/"}
 REQUIREMENT_KEY = re.compile(r"^[A-Z][A-Z0-9_]*-\d+$")
+SAFE_SELECTOR_PATTERN = re.compile(r"^[A-Za-z0-9_#.\[\]=\"' :>+~*(),|^$-]+$")
+REQUIRED_STEP_FIELDS = {
+    "goto": {"action", "value"},
+    "fill": {"action", "selector", "value"},
+    "click": {"action", "selector"},
+    "expect_text": {"action", "selector", "value"},
+    "expect_visible": {"action", "selector"},
+}
+
+
+def is_safe_selector(selector):
+    return (
+        isinstance(selector, str)
+        and 0 < len(selector) <= 160
+        and bool(SAFE_SELECTOR_PATTERN.fullmatch(selector))
+        and not selector.startswith(("xpath=", "text=", "//"))
+    )
 
 
 def validate_cases(cases):
-    if not isinstance(cases, list) or not cases or len(cases) > MAX_CASES:
-        raise ValueError(f"Expected between 1 and {MAX_CASES} test cases.")
+    if not isinstance(cases, list):
+        raise ValueError("Test cases must be returned as a JSON array.")
+    if not cases:
+        raise ValueError("Ollama returned no test cases.")
+    if len(cases) > MAX_CASES:
+        raise ValueError(f"Ollama returned more than {MAX_CASES} test cases.")
     for index, case in enumerate(cases, start=1):
         if not isinstance(case, dict) or set(case) != {
             "requirement_key",
@@ -49,26 +71,24 @@ def validate_cases(cases):
             if not isinstance(step, dict) or step.get("action") not in ALLOWED_ACTIONS:
                 raise ValueError(f"Case {index}, step {step_index} has an unsupported action.")
             action = step["action"]
-            required_fields = {
-                "goto": {"action", "value"},
-                "fill": {"action", "selector", "value"},
-                "click": {"action", "selector"},
-                "expect_text": {"action", "selector", "value"},
-                "expect_visible": {"action", "selector"},
-            }[action]
+            required_fields = REQUIRED_STEP_FIELDS[action]
             if set(step) != required_fields:
                 raise ValueError(
                     f"Case {index}, step {step_index} has invalid fields for {action}."
                 )
             if action == "goto":
                 path = step.get("value")
-                if not isinstance(path, str) or not path.startswith("/") or path.startswith("//"):
-                    raise ValueError(f"Case {index}, step {step_index} needs a relative URL path.")
+                if path not in SAFE_PATHS:
+                    raise ValueError(
+                        f"Case {index}, step {step_index} uses unsupported path {path!r}; "
+                        f"use one of {sorted(SAFE_PATHS)}."
+                    )
             else:
                 selector = step.get("selector")
-                if selector not in SAFE_SELECTORS:
+                if not is_safe_selector(selector):
                     raise ValueError(
-                        f"Case {index}, step {step_index} uses an unsupported selector."
+                        f"Case {index}, step {step_index} uses unsupported selector "
+                        f"{selector!r}."
                     )
             if action in {"fill", "expect_text"} and not isinstance(step.get("value"), str):
                 raise ValueError(f"Case {index}, step {step_index} needs a text value.")
