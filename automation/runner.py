@@ -43,13 +43,13 @@ def _resolve_value(value):
     )
 
 
-def _save_failure_screenshot(page, case, step_number):
-    FAILURE_SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
+def _save_failure_screenshot(page, case, step_number, screenshot_dir):
+    screenshot_dir.mkdir(parents=True, exist_ok=True)
     safe_key = re.sub(r"[^A-Za-z0-9_-]+", "-", case["requirement_key"]).strip("-")
     safe_title = re.sub(r"[^A-Za-z0-9_-]+", "-", case["title"]).strip("-")
     timestamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%f")
     filename = f"{timestamp}-{safe_key}-{safe_title}-step-{step_number:02d}.png"
-    screenshot_path = FAILURE_SCREENSHOT_DIR / filename
+    screenshot_path = screenshot_dir / filename
     page.screenshot(path=str(screenshot_path), full_page=True)
     return screenshot_path.resolve()
 
@@ -81,9 +81,10 @@ def _expected_result(step):
     return "The element is visible."
 
 
-def run_case(case, description=None):
+def run_case(case, description=None, screenshot_dir=None):
     base_url = _base_url()
     diagnose_failures = _failure_diagnosis_enabled()
+    screenshot_dir = Path(screenshot_dir or FAILURE_SCREENSHOT_DIR)
     started = perf_counter()
     result = {
         "requirement_key": case["requirement_key"],
@@ -161,7 +162,7 @@ def run_case(case, description=None):
                         result["status"] = "FAILED"
                         try:
                             screenshot_path = _save_failure_screenshot(
-                                page, case, step_index + 1
+                                page, case, step_index + 1, screenshot_dir
                             )
                             step_result["screenshot_path"] = str(screenshot_path)
                         except (OSError, PlaywrightError) as screenshot_error:

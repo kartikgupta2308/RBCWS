@@ -121,7 +121,7 @@ def _case_schema(requirement_keys):
     }
 
 
-def generate_cases(requirements):
+def generate_cases(requirements, output_path=CASE_FILE):
     ollama_url = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
     model = os.getenv("OLLAMA_MODEL", "mistral")
     timeout_seconds = int(os.getenv("OLLAMA_TIMEOUT_SECONDS", "600"))
@@ -171,11 +171,12 @@ def generate_cases(requirements):
         ) from exc
     response.raise_for_status()
     cases = _extract_cases(response.json()["response"])
-    CASE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    CASE_FILE.write_text(
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(
         json.dumps(cases, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
-    return CASE_FILE
+    return output_path
 
 
 def diagnose_failure(

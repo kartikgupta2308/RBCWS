@@ -88,7 +88,6 @@ def test_failure_screenshot_is_saved_and_diagnosed(tmp_path, monkeypatch):
     monkeypatch.setenv("WEB_BASE_URL", f"http://127.0.0.1:{server.server_port}")
     monkeypatch.setenv("PLAYWRIGHT_HEADLESS", "true")
     monkeypatch.setenv("PLAYWRIGHT_DIAGNOSE_FAILURES", "true")
-    monkeypatch.setattr(runner, "FAILURE_SCREENSHOT_DIR", tmp_path / "screenshots")
     monkeypatch.setattr(Page, "wait_for_timeout", lambda _page, _timeout: None)
     diagnosis_calls = []
 
@@ -106,8 +105,9 @@ def test_failure_screenshot_is_saved_and_diagnosed(tmp_path, monkeypatch):
         ],
     }
 
+    run_dir = tmp_path / "results" / "20261222-140000-123456"
     try:
-        result = run_case(case)
+        result = run_case(case, screenshot_dir=run_dir / "screenshots")
     finally:
         server.shutdown()
         thread.join(timeout=5)
@@ -120,7 +120,12 @@ def test_failure_screenshot_is_saved_and_diagnosed(tmp_path, monkeypatch):
     assert failed_step["diagnosis"].startswith("TEST_CASE_ISSUE")
     assert len(diagnosis_calls) == 1
 
-    report_path = write_html_report([result], tmp_path / "failure-report.html")
+    report_path = write_html_report(
+        [result], run_dir / "html" / "failure-report.html"
+    )
     report = report_path.read_text(encoding="utf-8")
     assert "Failure screenshot" in report
+    expected_link = f'../screenshots/{screenshot_path.name}'
+    assert f'href="{expected_link}"' in report
+    assert report.count("Failure screenshot") == 1
     assert "TEST_CASE_ISSUE" in report

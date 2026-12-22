@@ -21,6 +21,7 @@ SAFE_SELECTORS = {
     "#logout",
     "body",
     "h1",
+    ".count",
     ".task-item",
     ".task-item button",
 }

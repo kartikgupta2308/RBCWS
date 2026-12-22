@@ -40,9 +40,11 @@ ollama pull mistral
 The workflow expects Ollama at `http://localhost:11434`; set `OLLAMA_URL` or
 `OLLAMA_MODEL` in `.env` to change this.
 
-Failed browser steps save a full-page screenshot under
-`artifacts/failure-screenshots/`. To also request a diagnosis from a local
-vision-capable Ollama model, install one and enable it in `.env`:
+Failed browser steps save full-page screenshots under
+`artifacts/results/<run-id>/screenshots/`, alongside that execution's reports.
+Screenshots are retained with their run, so pruning old reports also removes
+their screenshots. To request a diagnosis from a local vision-capable Ollama
+model, install one and enable it in `.env`:
 
 ```powershell
 ollama pull llava
@@ -65,7 +67,7 @@ Run these commands from the project root:
 ```powershell
 python -m automation.cli fetch
 python -m automation.cli generate
-# Or run both steps:
+# Or fetch and update changed/new drafts:
 python -m automation.cli sync
 ```
 
@@ -73,6 +75,19 @@ Fetched requirements and generated drafts are written under `artifacts/` and
 ignored by git. The generated cases are untrusted suggestions. Review every
 case and edit `artifacts/test_cases.draft.json`; only copy a reviewed version
 to `artifacts/test_cases.approved.json` to make it runnable.
+
+After reviewing and editing the draft, copy it to the approved file:
+
+```powershell
+Copy-Item .\artifacts\test_cases.draft.json .\artifacts\test_cases.approved.json
+```
+
+`sync` compares the latest Jira requirements with the last successfully
+generated snapshot in `artifacts/requirements.synced.json`. It regenerates
+drafts only for new or changed requirements, preserves other draft cases, and
+never modifies approved cases. Running `fetch` alone does not advance this
+snapshot. On the first sync, or when no draft file exists, it generates drafts
+for all fetched requirements.
 
 The runner accepts only a small allowlist (`goto`, `fill`, `click`,
 `expect_text`, `expect_visible`), CSS selectors, and relative paths. It rejects
@@ -104,12 +119,15 @@ python -m automation.cli run
 
 The runner waits two seconds between consecutive steps in each case.
 
-The command prints each case and step status, then writes
-`artifacts/test-results.html`. Open that file in a browser for a report with
-the Jira requirement description, expected and actual results, durations, and
-pass/fail status for every executed step. Failed steps include links to their
-screenshots and, when enabled, the local LLM diagnosis. Failed cases return a
-non-zero exit code; steps after the first failure are marked not run.
+Each run gets its own timestamped folder under `artifacts/results/`, with the
+HTML report in `html/`, the JUnit XML report in `xml/`, and any screenshots in
+`screenshots/`. The 10 newest runs and their screenshots are kept; older run
+folders are deleted. The command prints the paths for both reports. Open the
+HTML report for the Jira requirement
+description, expected and actual results, durations, and pass/fail status for
+every executed step. Failed steps include links to their screenshots and,
+when enabled, the local LLM diagnosis. Failed cases return a non-zero exit
+code; steps after the first failure are marked not run.
 
 Run the app and case-validation unit tests separately with `pytest`. If an
 approved case file exists, pytest also runs those browser cases against

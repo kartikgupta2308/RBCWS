@@ -3,7 +3,9 @@
 __pycache__/
 .pytest_cache/
 artifacts/requirements.json
+artifacts/requirements.synced.json
 artifacts/test_cases.draft.json
 artifacts/test_cases.approved.json
 artifacts/test-results.html
 artifacts/failure-screenshots/
+artifacts/results/

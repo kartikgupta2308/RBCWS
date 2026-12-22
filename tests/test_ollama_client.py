@@ -7,6 +7,7 @@ from automation.ollama_client import (
     _case_schema,
     _extract_cases,
     diagnose_failure,
+    generate_cases,
 )
 
 
@@ -108,3 +109,29 @@ def test_diagnose_failure_rejects_non_local_ollama_url(tmp_path, monkeypatch):
         diagnose_failure(
             tmp_path / "missing.png", "Case", "DEMO-1", "Step", "Expected", "Error"
         )
+
+
+def test_generate_cases_can_write_to_a_temporary_output_path(tmp_path, monkeypatch):
+    generated_case = {
+        "requirement_key": "DEMO-1",
+        "title": "Open the sign-in page",
+        "steps": [{"action": "goto", "value": "/login"}],
+    }
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"response": json.dumps([generated_case])}
+
+    monkeypatch.setattr(
+        "automation.ollama_client.requests.post",
+        lambda *_args, **_kwargs: FakeResponse(),
+    )
+    output_path = tmp_path / "changed-cases.json"
+
+    result_path = generate_cases([{"key": "DEMO-1"}], output_path)
+
+    assert result_path == output_path
+    assert json.loads(output_path.read_text(encoding="utf-8")) == [generated_case]

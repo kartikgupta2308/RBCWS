@@ -1,10 +1,15 @@
 import os
+import re
+import shutil
 from datetime import datetime
 from html import escape
 from pathlib import Path
+from xml.etree import ElementTree
 
-
-REPORT_FILE = Path("artifacts/test-results.html")
+RESULTS_DIR = Path("artifacts/results")
+MAX_RESULT_RUNS = 10
+REPORT_FILE = RESULTS_DIR / "test-results.html"
+RUN_ID_PATTERN = re.compile(r"^\d{8}-\d{6}-\d{6}$")
 
 
 def _text(value):
@@ -159,3 +164,154 @@ def write_html_report(results, report_file=REPORT_FILE):
     report_file.parent.mkdir(parents=True, exist_ok=True)
     report_file.write_text(document, encoding="utf-8")
     return report_file
+
+
+def write_junit_xml(results, report_file):
+    failed_cases = sum(result["status"] == "FAILED" for result in results)
+    total_duration = sum(float(result.get("duration_seconds", 0)) for result in results)
+    suite_attributes = {
+        "name": "browser tests",
+        "tests": str(len(results)),
+        "failures": str(failed_cases),
+        "errors": "0",
+        "skipped": "0",
+        "time": f"{total_duration:.3f}",
+    }
+    root = ElementTree.Element(
+        "testsuites",
+        {
+            "tests": suite_attributes["tests"],
+            "failures": suite_attributes["failures"],
+            "errors": suite_attributes["errors"],
+            "time": suite_attributes["time"],
+        },
+    )
+    suite = ElementTree.SubElement(root, "testsuite", suite_attributes)
+
+    for result in results:
+        testcase = ElementTree.SubElement(
+            suite,
+            "testcase",
+            {
+                "classname": str(result["requirement_key"]),
+                "name": str(result["title"]),
+                "time": f"{float(result.get('duration_seconds', 0)):.3f}",
+            },
+        )
+        if result["status"] != "FAILED":
+            continue
+
+        failed_steps = [
+            step for step in result["steps"] if step["status"] == "FAILED"
+        ]
+        message = next(
+            (step.get("error") for step in failed_steps if step.get("error")),
+            "Test case failed.",
+        )
+        failure = ElementTree.SubElement(
+            testcase,
+            "failure",
+            {"type": "TestFailure", "message": str(message)},
+        )
+        failure.text = "\n".join(
+            f"{step['description']}: {step.get('error', '')}"
+            for step in failed_steps
+        )
+
+    ElementTree.indent(root, space="  ")
+    report_file = Path(report_file)
+    report_file.parent.mkdir(parents=True, exist_ok=True)
+    ElementTree.ElementTree(root).write(
+        report_file,
+        encoding="utf-8",
+        xml_declaration=True,
+    )
+    return report_file
+
+
+def create_run_id():
+    return datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%f")
+
+
+def _migrate_legacy_result_files(results_dir):
+    for legacy_report in list(results_dir.glob("test-results-*.*")):
+        if legacy_report.suffix not in {".html", ".xml"}:
+            continue
+        prefix = "test-results-"
+        if not legacy_report.stem.startswith(prefix):
+            continue
+        run_id = legacy_report.stem[len(prefix) :]
+        if not RUN_ID_PATTERN.fullmatch(run_id):
+            continue
+
+        report_type = legacy_report.suffix[1:]
+        report_dir = results_dir / run_id / report_type
+        report_dir.mkdir(parents=True, exist_ok=True)
+        migrated_report = report_dir / f"test-results{legacy_report.suffix}"
+        legacy_report.replace(migrated_report)
+        if report_type == "html":
+            content = migrated_report.read_text(encoding="utf-8")
+            content = content.replace(
+                f'href="screenshots/{legacy_report.stem}/',
+                'href="../screenshots/',
+            )
+            migrated_report.write_text(content, encoding="utf-8")
+
+    legacy_screenshot_root = results_dir / "screenshots"
+    if not legacy_screenshot_root.is_dir():
+        return
+
+    for legacy_dir in list(legacy_screenshot_root.iterdir()):
+        prefix = "test-results-"
+        if not legacy_dir.is_dir() or not legacy_dir.name.startswith(prefix):
+            continue
+        run_id = legacy_dir.name[len(prefix) :]
+        if not RUN_ID_PATTERN.fullmatch(run_id):
+            continue
+
+        screenshot_dir = results_dir / run_id / "screenshots"
+        screenshot_dir.mkdir(parents=True, exist_ok=True)
+        for screenshot in legacy_dir.iterdir():
+            if screenshot.is_file():
+                screenshot.replace(screenshot_dir / screenshot.name)
+        legacy_dir.rmdir()
+
+    if not any(legacy_screenshot_root.iterdir()):
+        legacy_screenshot_root.rmdir()
+
+
+def _result_run_mtime(run_dir):
+    files = [path for path in run_dir.rglob("*") if path.is_file()]
+    return max(
+        (path.stat().st_mtime_ns for path in files),
+        default=run_dir.stat().st_mtime_ns,
+    )
+
+
+def _prune_old_result_runs(results_dir, keep=MAX_RESULT_RUNS):
+    runs = [
+        path
+        for path in results_dir.iterdir()
+        if path.is_dir() and RUN_ID_PATTERN.fullmatch(path.name)
+    ]
+    newest_first = sorted(runs, key=_result_run_mtime, reverse=True)
+    for old_run in newest_first[keep:]:
+        shutil.rmtree(old_run)
+
+
+def write_run_reports(results, results_dir=RESULTS_DIR, run_id=None):
+    results_dir = Path(results_dir)
+    run_id = run_id or create_run_id()
+    if not RUN_ID_PATTERN.fullmatch(run_id):
+        raise ValueError("run_id must use the generated timestamp format.")
+
+    _migrate_legacy_result_files(results_dir)
+    run_dir = results_dir / run_id
+    html_path = write_html_report(
+        results, run_dir / "html" / "test-results.html"
+    )
+    xml_path = write_junit_xml(
+        results, run_dir / "xml" / "test-results.xml"
+    )
+    _prune_old_result_runs(results_dir)
+    return html_path, xml_path
