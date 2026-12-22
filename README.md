@@ -21,6 +21,9 @@ login is `demo` / `demo123`; change these in `.env` if desired. The app binds to
 loopback and stores demo tasks in the browser session. It is for local practice,
 not production deployment.
 
+The local mock products endpoint `GET /v1/getAllProducts` returns JSON with a
+`200 ok` status message and sample products for API practice.
+
 ## 2. Configure Jira Cloud and Ollama
 
 Edit `.env` and set `JIRA_BASE_URL`, `JIRA_PROJECT_KEY`, `JIRA_EMAIL`, and
@@ -36,6 +39,24 @@ ollama pull mistral
 
 The workflow expects Ollama at `http://localhost:11434`; set `OLLAMA_URL` or
 `OLLAMA_MODEL` in `.env` to change this.
+
+Failed browser steps save a full-page screenshot under
+`artifacts/failure-screenshots/`. To also request a diagnosis from a local
+vision-capable Ollama model, install one and enable it in `.env`:
+
+```powershell
+ollama pull llava
+```
+
+```dotenv
+PLAYWRIGHT_DIAGNOSE_FAILURES=true
+OLLAMA_VISION_MODEL=llava
+```
+
+The diagnosis classifies the likely cause and suggests debugging steps; it does
+not edit code. Screenshot upload is restricted to a local Ollama URL
+(`localhost`, `127.0.0.1`, or `::1`), and diagnosis is disabled by default.
+Screenshots are kept locally and ignored by git.
 
 ## 3. Fetch requirements and draft cases
 
@@ -67,17 +88,28 @@ Start the app in one terminal and keep it running:
 python app.py
 ```
 
-In a second terminal, execute the reviewed cases:
+In a second terminal, run the reviewed cases. Playwright is headless by
+default. To watch the browser, set `PLAYWRIGHT_HEADLESS` to `false` first:
+
+```powershell
+$env:PLAYWRIGHT_HEADLESS = "false"
+python -m automation.cli run
+```
+
+For the default headless run, just run:
 
 ```powershell
 python -m automation.cli run
 ```
 
+The runner waits two seconds between consecutive steps in each case.
+
 The command prints each case and step status, then writes
 `artifacts/test-results.html`. Open that file in a browser for a report with
 the Jira requirement description, expected and actual results, durations, and
-pass/fail status for every executed step. Failed cases return a non-zero exit
-code; steps after the first failure are marked not run.
+pass/fail status for every executed step. Failed steps include links to their
+screenshots and, when enabled, the local LLM diagnosis. Failed cases return a
+non-zero exit code; steps after the first failure are marked not run.
 
 Run the app and case-validation unit tests separately with `pytest`. If an
 approved case file exists, pytest also runs those browser cases against

@@ -1,9 +1,18 @@
 import os
+import re
+from datetime import datetime
+from pathlib import Path
 from time import perf_counter
 from urllib.parse import urljoin, urlparse
 
+import requests
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
+
+from automation.ollama_client import diagnose_failure
+
+
+FAILURE_SCREENSHOT_DIR = Path("artifacts/failure-screenshots")
 
 
 def _base_url():
@@ -14,12 +23,35 @@ def _base_url():
     return value
 
 
+def _headless_mode():
+    value = os.getenv("PLAYWRIGHT_HEADLESS", "true").strip().lower()
+    if value not in {"true", "false"}:
+        raise ValueError("PLAYWRIGHT_HEADLESS must be 'true' or 'false'.")
+    return value == "true"
+
+
+def _failure_diagnosis_enabled():
+    value = os.getenv("PLAYWRIGHT_DIAGNOSE_FAILURES", "false").strip().lower()
+    if value not in {"true", "false"}:
+        raise ValueError("PLAYWRIGHT_DIAGNOSE_FAILURES must be 'true' or 'false'.")
+    return value == "true"
+
+
 def _resolve_value(value):
-    if value == "$DEMO_USERNAME":
-        return os.getenv("DEMO_USERNAME", "demo")
-    if value == "$DEMO_PASSWORD":
-        return os.getenv("DEMO_PASSWORD", "demo123")
-    return value
+    return value.replace("$DEMO_USERNAME", os.getenv("DEMO_USERNAME", "demo")).replace(
+        "$DEMO_PASSWORD", os.getenv("DEMO_PASSWORD", "demo123")
+    )
+
+
+def _save_failure_screenshot(page, case, step_number):
+    FAILURE_SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
+    safe_key = re.sub(r"[^A-Za-z0-9_-]+", "-", case["requirement_key"]).strip("-")
+    safe_title = re.sub(r"[^A-Za-z0-9_-]+", "-", case["title"]).strip("-")
+    timestamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%f")
+    filename = f"{timestamp}-{safe_key}-{safe_title}-step-{step_number:02d}.png"
+    screenshot_path = FAILURE_SCREENSHOT_DIR / filename
+    page.screenshot(path=str(screenshot_path), full_page=True)
+    return screenshot_path.resolve()
 
 
 def _step_description(step):
@@ -51,6 +83,7 @@ def _expected_result(step):
 
 def run_case(case, description=None):
     base_url = _base_url()
+    diagnose_failures = _failure_diagnosis_enabled()
     started = perf_counter()
     result = {
         "requirement_key": case["requirement_key"],
@@ -63,10 +96,12 @@ def run_case(case, description=None):
     setup_failed = False
     try:
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch()
+            browser = playwright.chromium.launch(headless=_headless_mode())
             try:
                 page = browser.new_page()
-                for step in case["steps"]:
+                for step_index, step in enumerate(case["steps"]):
+                    if step_index:
+                        page.wait_for_timeout(2000)
                     action = step["action"]
                     step_result = {
                         "description": _step_description(step),
@@ -74,6 +109,10 @@ def run_case(case, description=None):
                         "actual_result": "",
                         "status": "PASSED",
                         "error": "",
+                        "screenshot_path": "",
+                        "screenshot_error": "",
+                        "diagnosis": "",
+                        "diagnosis_error": "",
                     }
                     try:
                         if action == "goto":
@@ -99,10 +138,11 @@ def run_case(case, description=None):
                             page.locator(step["selector"]).click()
                             step_result["actual_result"] = "Click completed."
                         elif action == "expect_text":
+                            expected = _resolve_value(step["value"])
                             actual = page.locator(step["selector"]).inner_text()
-                            if step["value"] not in actual:
+                            if expected not in actual:
                                 raise AssertionError(
-                                    f"Expected {step['value']!r}; observed {actual!r}."
+                                    f"Expected {expected!r}; observed {actual!r}."
                                 )
                             step_result["actual_result"] = actual
                         elif action == "expect_visible":
@@ -119,6 +159,29 @@ def run_case(case, description=None):
                             step_result["actual_result"] or "Step did not complete."
                         )
                         result["status"] = "FAILED"
+                        try:
+                            screenshot_path = _save_failure_screenshot(
+                                page, case, step_index + 1
+                            )
+                            step_result["screenshot_path"] = str(screenshot_path)
+                        except (OSError, PlaywrightError) as screenshot_error:
+                            step_result["screenshot_error"] = str(screenshot_error)
+                        if step_result["screenshot_path"] and diagnose_failures:
+                            try:
+                                step_result["diagnosis"] = diagnose_failure(
+                                    step_result["screenshot_path"],
+                                    case["title"],
+                                    case["requirement_key"],
+                                    step_result["description"],
+                                    step_result["expected_result"],
+                                    step_result["error"],
+                                )
+                            except (
+                                OSError,
+                                ValueError,
+                                requests.RequestException,
+                            ) as diagnostic_error:
+                                step_result["diagnosis_error"] = str(diagnostic_error)
                     result["steps"].append(step_result)
                     if step_result["status"] == "FAILED":
                         break

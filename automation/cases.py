@@ -19,11 +19,12 @@ SAFE_SELECTORS = {
     "#empty-state",
     "#welcome-message",
     "#logout",
+    "body",
     "h1",
     ".task-item",
     ".task-item button",
 }
-SAFE_PATHS = {"/login", "/"}
+SAFE_PATHS = {"/login", "/", "/v1/getAllProducts"}
 REQUIREMENT_KEY = re.compile(r"^[A-Z][A-Z0-9_]*-\d+$")
 SAFE_SELECTOR_PATTERN = re.compile(r"^[A-Za-z0-9_#.\[\]=\"' :>+~*(),|^$-]+$")
 REQUIRED_STEP_FIELDS = {

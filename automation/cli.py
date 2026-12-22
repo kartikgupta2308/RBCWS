@@ -55,6 +55,14 @@ def main():
                 )
                 if step["error"]:
                     print(f"    {step['error']}")
+                if step.get("screenshot_path"):
+                    print(f"    Screenshot: {step['screenshot_path']}")
+                if step.get("screenshot_error"):
+                    print(f"    Screenshot failed: {step['screenshot_error']}")
+                if step.get("diagnosis"):
+                    print(f"    Local LLM diagnosis: {step['diagnosis']}")
+                if step.get("diagnosis_error"):
+                    print(f"    LLM diagnosis unavailable: {step['diagnosis_error']}")
         report_path = write_html_report(results)
         print(f"HTML report: {report_path}")
         return int(any(result["status"] == "FAILED" for result in results))

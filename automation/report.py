@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -39,12 +40,40 @@ def write_html_report(results, report_file=REPORT_FILE):
                 if step.get("error")
                 else ""
             )
+            screenshot = ""
+            if step.get("screenshot_path"):
+                screenshot_path = Path(step["screenshot_path"])
+                relative_path = os.path.relpath(
+                    screenshot_path, Path(report_file).parent
+                ).replace(os.sep, "/")
+                screenshot = (
+                    f'<div><a href="{_text(relative_path)}">Failure screenshot</a></div>'
+                )
+            screenshot_error = (
+                f'<div class="error">Screenshot failed: '
+                f'{_text(step["screenshot_error"])}</div>'
+                if step.get("screenshot_error")
+                else ""
+            )
+            diagnosis = (
+                f'<div class="diagnosis"><strong>Local LLM diagnosis:</strong> '
+                f'{_text(step["diagnosis"])}</div>'
+                if step.get("diagnosis")
+                else ""
+            )
+            diagnosis_error = (
+                f'<div class="error">LLM diagnosis unavailable: '
+                f'{_text(step["diagnosis_error"])}</div>'
+                if step.get("diagnosis_error")
+                else ""
+            )
             rows.append(
                 f"""<tr>
                   <td>{index}</td>
                   <td>{_text(step["description"])}</td>
                   <td>{_text(step["expected_result"])}</td>
-                  <td>{_text(step["actual_result"])}{error}</td>
+                  <td>{_text(step["actual_result"])}{error}{screenshot}
+                    {screenshot_error}{diagnosis}{diagnosis_error}</td>
                   <td><span class="status {status_class}">{_text(step["status"])}</span></td>
                 </tr>"""
             )

@@ -3,7 +3,7 @@ import secrets
 from functools import wraps
 
 from dotenv import load_dotenv
-from flask import Flask, redirect, render_template, request, session, url_for
+from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 
 
 load_dotenv()
@@ -31,6 +31,16 @@ def create_app(test_config=None):
     @app.get("/login")
     def login():
         return render_template("login.html", error=None)
+
+    @app.get("/v1/getAllProducts")
+    def get_all_products():
+        return jsonify(
+            status="200 ok",
+            products=[
+                {"id": 1, "name": "Practice product 1"},
+                {"id": 2, "name": "Practice product 2"},
+            ],
+        )
 
     @app.post("/login")
     def login_post():

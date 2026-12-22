@@ -43,3 +43,16 @@ def test_invalid_login_and_empty_task_are_rejected():
     response = client.post("/tasks", data={"title": "  "})
     assert response.status_code == 400
     assert b"Enter a task title." in response.data
+
+
+def test_get_all_products_returns_mock_json():
+    response = make_client().get("/v1/getAllProducts")
+
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "status": "200 ok",
+        "products": [
+            {"id": 1, "name": "Practice product 1"},
+            {"id": 2, "name": "Practice product 2"},
+        ],
+    }

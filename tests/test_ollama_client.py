@@ -1,8 +1,13 @@
+import base64
 import json
 
 import pytest
 
-from automation.ollama_client import _case_schema, _extract_cases
+from automation.ollama_client import (
+    _case_schema,
+    _extract_cases,
+    diagnose_failure,
+)
 
 
 VALID_CASE = {
@@ -46,8 +51,60 @@ def test_case_schema_limits_count_and_selectors():
     goto_schema = next(
         step for step in step_schemas if step["properties"]["action"]["enum"] == ["goto"]
     )
-    assert goto_schema["properties"]["value"]["enum"] == ["/", "/login"]
+    assert goto_schema["properties"]["value"]["enum"] == [
+        "/",
+        "/login",
+        "/v1/getAllProducts",
+    ]
     click_schema = next(
         step for step in step_schemas if step["properties"]["action"]["enum"] == ["click"]
     )
     assert click_schema["required"] == ["action", "selector"]
+
+
+def test_diagnose_failure_sends_screenshot_to_local_vision_model(
+    tmp_path, monkeypatch
+):
+    screenshot = tmp_path / "failure.png"
+    screenshot.write_bytes(b"fake png bytes")
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"response": "TEST_CASE_ISSUE: selector mismatch."}
+
+    def fake_post(url, json, timeout):
+        captured.update(url=url, payload=json, timeout=timeout)
+        return FakeResponse()
+
+    monkeypatch.setenv("OLLAMA_URL", "http://127.0.0.1:11434")
+    monkeypatch.setenv("OLLAMA_VISION_MODEL", "local-vision-model")
+    monkeypatch.setattr("automation.ollama_client.requests.post", fake_post)
+
+    diagnosis = diagnose_failure(
+        screenshot,
+        "Login test",
+        "DEMO-1",
+        "Check the welcome heading",
+        "Welcome",
+        "Expected text was not found.",
+    )
+
+    assert diagnosis == "TEST_CASE_ISSUE: selector mismatch."
+    assert captured["url"] == "http://127.0.0.1:11434/api/generate"
+    assert captured["payload"]["model"] == "local-vision-model"
+    assert captured["payload"]["images"] == [
+        base64.b64encode(b"fake png bytes").decode("ascii")
+    ]
+
+
+def test_diagnose_failure_rejects_non_local_ollama_url(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_URL", "https://example.com")
+
+    with pytest.raises(ValueError, match="local Ollama"):
+        diagnose_failure(
+            tmp_path / "missing.png", "Case", "DEMO-1", "Step", "Expected", "Error"
+        )
